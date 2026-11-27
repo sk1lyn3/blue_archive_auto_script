@@ -4,7 +4,7 @@ x_y_range = {
     'get-character': (800, 183, 1094, 219),
     'bus': (107, 9, 150, 40),
     'quick-home': (1215, 5, 1255, 42),
-    'insufficient-inventory-space': (464, 391, 810, 453),
+    'insufficient-inventory-space': (434, 391, 840, 453),
     'login-store': (551, 145, 730, 182),
     'login-feature': (40, 625, 96, 649),
     'news': (38, 85, 70, 114),
