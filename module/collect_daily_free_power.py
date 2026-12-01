@@ -71,14 +71,7 @@ def to_jp_daily_free_product(self):
         {"main_page_purchase-pyroxenes-menu": (130, 318)},
         skip_first_screenshot=True,
     )
-    picture.co_detect(
-        self,
-        None,
-        None,
-        "main_page_purchase-pyroxenes-daily-selected",
-        {feature: (885, 100) for feature in general_selected},
-        skip_first_screenshot=True,
-    )
+
 
 
 def to_global_daily_free_product(self):

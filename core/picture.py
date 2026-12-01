@@ -140,8 +140,8 @@ def co_detect(
                         # avoid duplicated clicks
 
                         break
-                    self.logger.info(f"RGB feature: {rgb_feature} -> Click @ ({click[0]},{click[1]})")
                     if click[0] >= 0 and click[1] >= 0:
+                        self.logger.info(f"RGB feature: {rgb_feature} -> Click @ ({click[0]},{click[1]})")
                         self.last_click_time = self.recognition_time()
                         self.click(click[0], click[1])
                         self.last_click_position = (click[0], click[1])
@@ -158,8 +158,8 @@ def co_detect(
                         and self.last_click_position[0] == click[0] and self.last_click_position[1] == click[1]
                         and self.last_click_name == img_feature):
                         break
-                    self.logger.info(f"Image feature: {img_feature} -> Click @ ({click[0]},{click[1]})")
                     if click[0] >= 0 and click[1] >= 0:
+                        self.logger.info(f"Image feature: {img_feature} -> Click @ ({click[0]},{click[1]})")
                         self.last_click_time = self.recognition_time()
                         self.click(click[0], click[1])
                         self.last_click_position = (click[0], click[1])
@@ -246,10 +246,16 @@ def deal_with_pop_ups(self, pop_ups_rgb_reactions: dict = None, pop_ups_img_reac
             matched = image.search_in_area(
                 self, rgb_feature, area=(493, 307, 770, 361)) is not False
         if matched:
-            self.logger.info("find " + rgb_feature)
             if rgb_feature == "activity_choose-buff":
+                self.logger.info("find " + rgb_feature)
                 choose_buff(self)
             if click[0] >= 0 and click[1] >= 0:
+                last_pos = getattr(self, "last_click_position", (0, 0))
+                if (self.recognition_time() - getattr(self, "last_click_time", 0) <= 2
+                    and last_pos[0] == click[0] and last_pos[1] == click[1]
+                    and getattr(self, "last_click_name", "") == rgb_feature):
+                    return True, rgb_feature
+                self.logger.info("find " + rgb_feature)
                 self.click(click[0], click[1])
                 self.last_click_time = self.recognition_time()
                 self.last_click_position = (click[0], click[1])
