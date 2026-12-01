@@ -46,14 +46,14 @@ def _wait_shop_row_stable(self, shop_pos):
                  median([p[1] for p in group])) for group in groups]
         nearby = [p for p in rows if abs(p[1] - shop_pos[1]) < 35]
         if not nearby:
-            stable_frames = 0
-            continue
+            # The original row may have moved out of range; find it by name again.
+            return None
         current = min(nearby, key=lambda p: abs(p[1] - shop_pos[1]))
         stable_frames = stable_frames + 1 if abs(current[1] - shop_pos[1]) <= 1 else 0
         shop_pos = current
         if stable_frames >= 2:
             return shop_pos
-    raise FunctionCallTimeout("Shop row did not settle after scrolling")
+    return None
 
 
 def goto_shop_by_name(self, name_idx):
@@ -72,24 +72,45 @@ def goto_shop_by_name(self, name_idx):
         if acc >= 0.4:
             return origin[idx]
         return st
-    shop_pos = image.swipe_search_target_str(
-        self=self,
-        name="shop_list-type-name-feature",
-        search_area=(0, 102, 25, 569),
-        threshold=0.8,
-        possible_strs=possible_names,
-        target_str_index=name_idx,
-        swipe_params=(176, 502, 176, 120, 0.5, 0.5),
-        ocr_language=self.ocr_language,
-        ocr_region_offsets=(51, 5, 156, 55),
-        ocr_str_replace_func=replace_func,
-        max_swipe_times=4,
-        ocr_candidates=candidates + '（）',
-        ocr_filter_score=0.2,
-        first_retry_dir=0,
-        deduplication_pixels=(10, 10)
-    )
-    shop_pos = _wait_shop_row_stable(self, shop_pos)
+    for attempt in range(3):
+        if attempt:
+            self.logger.warning(f"Shop row moved or could not be confirmed; locating [{shop_name}] again")
+            self.update_screenshot_array()
+        shop_pos = image.swipe_search_target_str(
+            self=self,
+            name="shop_list-type-name-feature",
+            search_area=(0, 102, 25, 569),
+            threshold=0.8,
+            possible_strs=possible_names,
+            target_str_index=name_idx,
+            swipe_params=(176, 502, 176, 120, 0.5, 0.5),
+            ocr_language=self.ocr_language,
+            ocr_region_offsets=(51, 5, 156, 55),
+            ocr_str_replace_func=replace_func,
+            max_swipe_times=4,
+            ocr_candidates=candidates + '（）',
+            ocr_filter_score=0.2,
+            first_retry_dir=0,
+            deduplication_pixels=(10, 10)
+        )
+        if shop_pos is None:
+            continue
+        shop_pos = _wait_shop_row_stable(self, shop_pos)
+        if shop_pos is None:
+            continue
+        # A neighbouring row can occupy the old position during a fast scroll.
+        # Recheck its name on the settled frame before any selection or purchase.
+        text = self.ocr.get_region_res(
+            baas=self,
+            region=(shop_pos[0] + 51, shop_pos[1] + 5, shop_pos[0] + 207, shop_pos[1] + 60),
+            language=self.ocr_language,
+            candidates=candidates + '（）',
+            filter_score=0.2,
+        )
+        if text == shop_name or replace_func(text) == shop_name:
+            break
+    else:
+        raise FunctionCallTimeout(f"Failed to locate a stable shop row [{shop_name}]")
     shop_pos = (int(shop_pos[0]), int(shop_pos[1]))
     shop_not_selected_rgb_feature_name = "temp_shop_not_selected"
     shop_selected_rgb_feature_name = "temp_shop_selected"
