@@ -51,7 +51,9 @@ def refresh_sweep_tasks(self, setting, task_list, is_normal):
     from module.explore_tasks.sweep_task import read_task
     source = getattr(self.config, setting)
     tasks = []
-    for task in (source.split(',') if type(source) is str else source):
+    entries = source.split(',') if isinstance(source, str) else source or []
+    for entry in entries:
+        task = str(entry).strip()
         if not task:
             continue
         try:
@@ -89,5 +91,8 @@ def daily_config_refresh(baas) -> None:
 
 def sync_sweep_tasks(self, setting, task_list, is_normal):
     source = getattr(self.config, setting)
-    if getattr(self.config, task_list + "_source") != source or (not source and getattr(self.config, task_list)):
+    pending = getattr(self.config, task_list)
+    # A new normal sweep may refill a finished queue. Recovery retries must not spend AP twice.
+    refill = is_normal and source and not pending and getattr(self, "_solve_attempt", 0) == 0
+    if getattr(self.config, task_list + "_source") != source or (not source and pending) or refill:
         refresh_sweep_tasks(self, setting, task_list, is_normal)
