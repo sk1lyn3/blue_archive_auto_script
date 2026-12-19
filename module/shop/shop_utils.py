@@ -167,7 +167,9 @@ def buy(self, buy_list, shop_type="common_shop") -> bool:
         if not item_lines_y:
             self.logger.warning("No shop items detected. Skipping purchase.")
             return False
-        start_idx = last_checked_idx
+        for i in range(1, len(item_lines_y)):
+            if item_lines_y[i - 1][1] < item_lines_y[i][1]:
+                self.logger.warning("Item num detected might be wrong, higher y has more items.")
         temp = 0
         self.logger.info("Detect Item Row y : " + str(item_lines_y))
         self.logger.info("Last   Checked  y : " + str(last_checked_y))
@@ -175,13 +177,6 @@ def buy(self, buy_list, shop_type="common_shop") -> bool:
             if item_lines_y[i][0] - last_checked_y <= 10:
                 temp += item_lines_y[i][1]
                 continue
-            # A missed column must never shift the selections of subsequent rows.
-            count = item_lines_y[i][1]
-            row = items[temp:temp + count]
-            expected = min(len(SHOP_ITEM_ROW_X[self.server]), length - last_checked_idx)
-            if count != expected or [item[0][0] for item in row] != list(range(expected)):
-                self.logger.warning("Incomplete shop row. Skipping purchase.")
-                return False
             need_buy_list = []
             for j in range(0, item_lines_y[i][1]):
                 curr_idx = last_checked_idx + items[temp + j][0][0]
@@ -203,12 +198,9 @@ def buy(self, buy_list, shop_type="common_shop") -> bool:
         if total_item == 0:
             self.logger.info("All Required Items Bought.")
             break
-        if last_checked_idx >= length or last_checked_idx == start_idx:
+        if last_checked_idx >= length:
             break
-        delta = swipe_get_y_diff(self, item_lines_y)
-        if delta <= 0:
-            return False
-        last_checked_y -= delta
+        last_checked_y -= swipe_get_y_diff(self, item_lines_y)
     return self.flag_run and total_item == 0
 
 
