@@ -3,6 +3,7 @@ import os
 import re
 import sys
 from core.config.generated_user_config import Config
+from core.config.shop import SHOP_CONFIG_SPECS, migrate_shop_selection
 from core.config.generated_static_config import StaticConfig
 from dataclasses import asdict, fields
 from core.atomic_io import write_json
@@ -26,7 +27,9 @@ class ConfigSet:
             self.config_dir = config_dir
         else:
             raise FileNotFoundError(f'config/{config_dir}/config.json not found')
-        self.server_mode = 'CN'
+        # AIO profiles have their own manifest. Desktop clients own their confirmation flow.
+        self._aio_profile = os.path.isfile(os.path.join(self.config_dir, "profile.json"))
+        self.server_mode = "CN"
         self._init_config()
         self.inject_comp_list = []
         self.inject_config_list = []
@@ -40,64 +43,42 @@ class ConfigSet:
             data = json.load(f)
             ConfigSet.static_config = StaticConfig(**data)
 
-    def _init_config(self):
-        with open(os.path.join(self.config_dir, "config.json"), 'r', encoding='utf-8') as f:
-            user_config = json.load(f)
+    def _load_config(self):
         from core.config.default_config import DEFAULT_CONFIG
-        default_config = json.loads(DEFAULT_CONFIG)
-        config_data = {**default_config, **user_config}
-        config_fields = {field.name for field in fields(Config)}
-        self.config = Config(**{key: value for key, value in config_data.items() if key in config_fields})
+        with open(os.path.join(self.config_dir, "config.json"), 'r', encoding='utf-8') as f:
+            raw = json.load(f)
+        # Old APK profiles can lack new fields or carry client-specific keys.
+        values = {**json.loads(DEFAULT_CONFIG), **raw}
+        return Config(**{f.name: values[f.name] for f in fields(Config) if f.name in values}), raw
+
+    def read_snapshot(self) -> Config:
+        """Read one file version without changing the running profile or writing to disk."""
+        return self._load_config()[0]
+
+    def _init_config(self):
+        self.config, raw = self._load_config()
         self.server_mode = self.get_server_mode(self.config.server)
-        self._migrate_config()
+        if self._aio_profile:
+            self._migrate_shops(raw)
 
-    def _migrate_config(self):
+    def _migrate_shops(self, raw):
         changed = False
-        changed |= self._migrate_shop_list("CommonShopList", self.static_config.common_shop_price_list)
-        changed |= self._migrate_shop_list(
-            "TacticalChallengeShopList",
-            self.static_config.tactical_challenge_shop_price_list
-        )
+        for key, snapshot, price_key in SHOP_CONFIG_SPECS:
+            current = getattr(self.static_config, price_key).get(self.server_mode)
+            if not current:
+                continue
+            selected = getattr(self.config, key)
+            previous = getattr(self.config, snapshot)
+            if previous == current and isinstance(selected, list) and len(selected) == len(current) and all(
+                    type(bit) in (int, float) and bit in (0, 1) for bit in selected):
+                continue
+            raw[key] = migrate_shop_selection(selected, previous, current)
+            raw[snapshot] = current
+            setattr(self.config, key, raw[key])
+            setattr(self.config, snapshot, current)
+            changed = True
         if changed:
-            self.save()
-
-    def _migrate_shop_list(self, config_key, price_lists):
-        target_price = price_lists.get(self.server_mode)
-        if target_price is None:
-            return False
-
-        buy_list = getattr(self.config, config_key)
-        if len(buy_list) == len(target_price):
-            return False
-
-        source_price = self._find_shop_price_template_by_length(price_lists, len(buy_list))
-        if source_price is None:
-            setattr(self.config, config_key, [0] * len(target_price))
-            return True
-
-        values_by_name = {}
-        for idx, item in enumerate(source_price):
-            values_by_name.setdefault(item[0], []).append(buy_list[idx])
-
-        migrated = []
-        for item in target_price:
-            values = values_by_name.get(item[0], [])
-            migrated.append(values.pop(0) if values else 0)
-
-        setattr(self.config, config_key, migrated)
-        return True
-
-    @staticmethod
-    def _find_shop_price_template_by_length(price_lists, length):
-        candidates = [price for price in price_lists.values() if len(price) == length]
-        if not candidates:
-            return None
-
-        first_names = [item[0] for item in candidates[0]]
-        for price in candidates[1:]:
-            if [item[0] for item in price] != first_names:
-                return None
-        return candidates[0]
+            write_json(os.path.join(self.config_dir, "config.json"), raw, indent=4)
 
     @staticmethod
     def get_server_mode(server):

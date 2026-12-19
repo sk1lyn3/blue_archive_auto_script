@@ -6,6 +6,7 @@ import unicodedata
 from core import position
 from core.image import compare_image, search_in_area, swipe_search_target_str
 from core.exception import FunctionCallTimeout, RequestHumanTakeOver
+from core.utils import is_android_native_capture
 from module.explore_tasks.task_utils import *
 
 
@@ -165,6 +166,13 @@ def prepare_activity_menu_entry(self):
     self.to_main_page()
 
 
+def _use_reward_image(self):
+    # AIO owns the virtual display without the upstream Android runtime flags.
+    return self.server == "CN" and (
+        is_android_native_capture() or getattr(getattr(self, "config", None), "screenshot_method", None) == "android_companion"
+    )
+
+
 def to_activity(self, region=None, skip_first_screenshot=False, optional=False, reset_scroll=False):
     rgb_possibles = {
         "reward_acquired": (640, 100),
@@ -204,6 +212,8 @@ def to_activity(self, region=None, skip_first_screenshot=False, optional=False, 
         "activity_exchange-confirm": (673, 603),
     }
     img_possibles.update(picture.GAME_ONE_TIME_POP_UPS[self.server])
+    if _use_reward_image(self):
+        img_possibles["activity_reward-acquired"] = rgb_possibles["reward_acquired"]
     img_ends = "activity_menu"
     generic = getattr(self, "activity_use_generic_entry", False)
     if generic:
@@ -741,6 +751,14 @@ def explore_activity_challenge(self):
     return True
 
 
+def _detect_activity_entry(self, rgb_ends, rgb_possibles, img_ends, img_possibles):
+    # A sparkle can cover the yellow RGB samples on the reward title.
+    if _use_reward_image(self):
+        img_ends = [*img_ends, "activity_reward-acquired"]
+    res = picture.co_detect(self, rgb_ends, rgb_possibles, img_ends, img_possibles, skip_first_screenshot=True)
+    return "reward_acquired" if res == "activity_reward-acquired" else res
+
+
 def start_mission(self, attribute_str: str):
     rgb_possibles = {
         "story_spoiler_warning": (772, 658),
@@ -769,7 +787,7 @@ def start_mission(self, attribute_str: str):
         "activity_formation",
         "activity_self-formation",
     ]
-    res = picture.co_detect(self, rgb_ends, rgb_possibles, img_ends, img_possibles, skip_first_screenshot=True)
+    res = _detect_activity_entry(self, rgb_ends, rgb_possibles, img_ends, img_possibles)
     if res in ("purchase_ap_notice", "purchase_ap_notice-localized"):
         return "inadequate_ap"
     if res == "reward_acquired":
@@ -825,7 +843,7 @@ def start_story(self):
         "plot_formation",
         "plot_self-formation",
     ]
-    res = picture.co_detect(self, rgb_ends, rgb_possibles, img_ends, img_possibles, skip_first_screenshot=True)
+    res = _detect_activity_entry(self, rgb_ends, rgb_possibles, img_ends, img_possibles)
     if res in ("purchase_ap_notice", "purchase_ap_notice-localized"):
         return "inadequate_ap"
     if res in [
