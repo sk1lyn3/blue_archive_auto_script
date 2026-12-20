@@ -13,6 +13,7 @@ x_y_range = {
     'daily-attendance': (540, 90, 1100, 174),
     'skip-notice': (568, 312, 700, 356),
     'item-expire': (428, 100, 836, 283),
+    'event-ending-notice': (519, 205, 745, 235),
     'net-work-unstable': (400, 280, 880, 390),
     'login-network-error-message': (503, 317, 760, 351),
     'privacy-policy': (260, 200, 980, 550),
