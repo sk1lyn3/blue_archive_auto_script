@@ -55,6 +55,29 @@ def student_display_names():
     return {student_id: display_name(student_id) for student_id in students}
 
 
+def _portrait_vector(image):
+    """Approximate TM_CCOEFF_NORMED on a thumbnail with each color channel centered."""
+    small = cv2.resize(image, (16, 12), interpolation=cv2.INTER_AREA).astype(np.float32).reshape(-1, 3)
+    small -= small.mean(axis=0)
+    return cv2.normalize(small, None).ravel()
+
+
+@lru_cache(maxsize=1)
+def _portrait_index():
+    templates, _, _ = load_students()
+    return tuple(templates.items()), np.stack([_portrait_vector(t) for t in templates.values()])
+
+
+def _candidates(patch):
+    # Sample nine positions in the 11x11 search area of a 71x58 portrait.
+    # Refine the best 16 at full resolution to retain close runners-up.
+    portraits, vectors = _portrait_index()
+    offsets = (2, 5, 8)
+    samples = np.stack([_portrait_vector(patch[y:y + 58, x:x + 71]) for y in offsets for x in offsets])
+    scores = (samples @ vectors.T).max(axis=0)
+    return (portraits[i] for i in scores.argsort()[-16:])
+
+
 def detect_students(frame, region, relationship_count):
     """Return IDs in the owned (pink-heart) slots, rejecting ambiguous matches."""
     if relationship_count <= 0:
@@ -80,7 +103,7 @@ def detect_students(frame, region, relationship_count):
         roi[:] = np.rint(heart[:, :, :3] * alpha + roi * (1 - alpha)).astype(np.uint8)
         patch = area[:, 72 * slot:72 * slot + 81]
         candidates = {}
-        for portrait_id, template in templates.items():
+        for portrait_id, template in _candidates(patch):
             scores = cv2.matchTemplate(patch, template, cv2.TM_CCOEFF_NORMED)
             _, score, _, pos = cv2.minMaxLoc(scores)
             student_id = STUDENT_FORMS.get(portrait_id, portrait_id)
