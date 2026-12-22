@@ -3,7 +3,7 @@ id: py-open-pr-daily-bugfixes
 title: "社区待合入修复 PR 审阅收口（#631/#642）与仓库/工作树卫生清理"
 lane: "日常/活动 & 附属资产"
 repo: blue_archive_auto_script
-branch: master / dev / pr/642
+branch: master / pr/642
 owner: pur1fy
 phase: STAGE 2 · 模块实现与端侧适配
 status: in_progress
@@ -21,8 +21,6 @@ tags:
 
 ## 当前上下文与卡点
 
-- 本地 Core 合入上游 #665（`ed9a7ffb`），新一轮普通关扫荡可重建空清单。沿用 `c8f0076b` 的配置变更检查，保留未完成进度。国服购买行动点弹窗按 #664 下移 8 像素，开发机连续三帧命中。制造加速券不足的处理（`85e06b41`）已离线验证。
-
 - 2026-12-18 在 `master` 工作区回退此前制造缺券的超时+OCR 兜底写法，改为无损实截国服 `create_insufficient-acceleration-ticket-notice`（`src/images/CN/create/insufficient-acceleration-ticket-notice.png`，`196×30`，`(534, 255, 730, 285)`）并经 `co_detect()` 直接识别关闭、仅本轮停用加速券，已本地提交 `85e06b418`（国服 MuMu 实机零消耗验证 7 券/需 9 券、`1.071s` 返回 `(['unfinished']*3, False)`；其余服待实截）。同日为商店配置迁移补充按 profile 持久化的目录快照字段（`TacticalChallengeShopCatalog` / `CommonShopCatalog`，同步 `generated_user_config.py`），并将 `DEFAULT_CONFIG` 商店默认长度对齐国服（16/24）；在 `ConfigInitializer.check_and_update_user_config()` 中实现：新建/全 0 静默补齐、等长非 0 回填基线、不等长无快照或快照变化时完整保留原快照与原勾选（`pytest tests/core` 64/64 通过）。已本地提交 `a1ad115e9`（未入库 `tests/core/test_shop_config_snapshot.py`）；此前 2026-12-16 的 `module/shop/*` 尾部补 0 改法已回退，待下一步补充安全跳过购买并联动 `baas-tauri` 差异迁移弹窗（交互原型已完成）。
 
 - **已完成（国际服启动公告全 DPI 适配）**：`master` 提交 `2180fe8a9`（`fix(global,news): add multiscale home icon matching across Android DPIs`，`Ref #631` / `Ref #649`）通过实机（180 dpi）与 PR #649（~213 dpi）、`baas-tauri#185`（240 dpi）四方对照，定位国际服公告为随 Android DPI 缩放的 WebView；修正 `Global_zh-tw/x_y_range/main_page.py` 错位坐标至 `(38, 85, 70, 114)`，新增 `core.image.search_in_area_multiscale()` 复用三语现有 `home` 模板覆盖 150–330 dpi，统一 `core.picture.deal_with_pop_ups()` 走 `match_img_feature()` 并将关闭点击点同步至 `(1222, 42)`（`pytest tests/core` 44 passed、`tests/self_tests` 60 OK，三套真实 DPI 截图得分 0.955–1.000 全通过）；Steam 居中弹窗样式留待后续单独采集无损模板扩展。
@@ -37,7 +35,7 @@ tags:
 - [x] 完成国际服 Android 全 DPI `main_page_news` 多尺度 `home` 适配并提交 `master`（`2180fe8a9`，替代单一 DPI 的 `pr/631` 与 `pr/649`）
 - [x] 修复制造模块滑动识别崩溃（`NemuControl.swipe` 最小步进下限 + `swipe_item_list_get_y_diff` 检索区间/兜底）及 `alreadyCreateTime` / 持仓持久化与跨零点误重置（`9f5d1a4c4`，CN 实机 + `tests/core` 50/50）
 - [ ] 确认处置 `master` 上 2 个预存未提交文件删除，移除已合入的历史 worktree `pur1fying-literate-engine` 及废弃 `pr/*` 分支
-- [x] 合入 #665，清单完成后可再次调度普通关，失败恢复时不重建。
+- [ ] 复核并合入社区 PR #665（`sweep_normal_task` 空清单时按 `mainlinePriority` 重新生成；仅在 `solve()` 首轮尝试生成，恢复重试不重复消耗体力）
 - [x] 完成商店选项长度兼容（本地回归）与国服制造缺券模板 `co_detect()` 适配（CN 实机零消耗验证通过）
 
 ## 关联节点
