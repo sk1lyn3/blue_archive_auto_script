@@ -3620,7 +3620,7 @@ STATIC_DEFAULT_CONFIG = '''
     },
     "current_game_activity": {
         "CN": "MagicalGirlHeavyCaliberErasAmbitionsAndTheQualificationsOfJustice",
-        "Global": "DiveIntoOcean",
+        "Global": "ThePromiseOfTheSummerSky",
         "JP": "MagicalGirlHeavyCaliberErasAmbitionsAndTheQualificationsOfJustice"
     },
     "dailyGameActivity": {
