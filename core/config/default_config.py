@@ -3622,7 +3622,7 @@ STATIC_DEFAULT_CONFIG = '''
     "current_game_activity": {
         "CN": "MagicalGirlHeavyCaliberErasAmbitionsAndTheQualificationsOfJustice",
         "Global": "ThePromiseOfTheSummerSky",
-        "JP": "MagicalGirlHeavyCaliberErasAmbitionsAndTheQualificationsOfJustice"
+        "JP": "EngageTheMysteryOfTrinityForest"
     },
     "dailyGameActivity": {
         "CN": null,
