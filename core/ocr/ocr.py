@@ -191,7 +191,11 @@ class Baas_ocr:
 
     def create_shared_memory(self, baas, size):
         _log_kv(baas.logger, "OCR Shared Memory", baas.shared_memory_name)
-        self.client.create_shared_memory(baas.shared_memory_name, size)
+        response = self.client.create_shared_memory(baas.shared_memory_name, size)
+        if response is None or getattr(response, "status_code", None) != 200:
+            detail = getattr(response, "text", str(response))
+            baas.logger.error("Create Shared Memory Error: " + detail)
+            raise OcrInternalError("Create Shared Memory Error: " + detail)
 
     def release_shared_memory(self, name):
         _log_kv(self.logger, "OCR Release SHM", name)
